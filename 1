@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FitTimer - HIIT 高强度间歇训练计时器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',sans-serif;background:#0a0a12;color:#e2e8f0;min-height:100vh;display:flex;flex-direction:column;align-items:center;}
+.app{width:100%;max-width:520px;padding:20px;min-height:100vh;display:flex;flex-direction:column;}
+.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+.header h1{font-size:20px;color:#22c55e;}
+.header-btns{display:flex;gap:6px;}
+.hb{padding:6px 12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:7px;color:#e2e8f0;cursor:pointer;font-size:11px;transition:.2s;}
+.hb:hover{border-color:#22c55e;color:#22c55e;}
+
+.tabs{display:flex;gap:4px;margin-bottom:16px;}
+.tab{flex:1;padding:10px;text-align:center;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:8px;cursor:pointer;font-size:12px;transition:.2s;}
+.tab:hover,.tab.active{background:rgba(34,197,94,.1);border-color:#22c55e;color:#22c55e;}
+
+.view{display:none;}
+.view.active{display:flex;flex-direction:column;flex:1;}
+
+/* ====== 计时器视图 ====== */
+.timer-ring{width:260px;height:260px;margin:20px auto;position:relative;}
+.timer-ring svg{width:100%;height:100%;transform:rotate(-90deg);}
+.timer-ring .bg{fill:none;stroke:rgba(255,255,255,.06);stroke-width:10;}
+.timer-ring .progress{fill:none;stroke-width:10;stroke-linecap:round;transition:stroke .3s;}
+.timer-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.timer-phase{font-size:13px;text-transform:uppercase;letter-spacing:2px;opacity:.5;}
+.timer-time{font-size:64px;font-weight:800;font-family:'Fira Code',monospace;line-height:1;}
+.timer-sub{font-size:12px;opacity:.4;margin-top:6px;}
+
+.ctrl-row{display:flex;gap:8px;justify-content:center;margin:20px 0;}
+.ctrl{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;transition:.2s;border:2px solid;}
+.ctrl.play{background:rgba(34,197,94,.15);border-color:#22c55e;color:#22c55e;}
+.ctrl.play:hover{background:rgba(34,197,94,.3);}
+.ctrl.pause{background:rgba(251,191,36,.15);border-color:#fbbf24;color:#fbbf24;}
+.ctrl.reset{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.4);color:#ef4444;width:44px;height:44px;font-size:16px;}
+.ctrl.skip{background:rgba(96,165,250,.1);border-color:rgba(96,165,250,.4);color:#60a5fa;width:44px;height:44px;font-size:16px;}
+
+.round-bar{display:flex;gap:4px;justify-content:center;margin:10px 0;flex-wrap:wrap;}
+.round-dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.1);}
+.round-dot.done{background:#22c55e;}
+.round-dot.current{background:#fbbf24;box-shadow:0 0 8px rgba(251,191,36,.5);}
+
+.workout-info{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:14px;margin-top:auto;}
+.wi-row{display:flex;justify-content:space-between;padding:5px 0;font-size:12px;}
+.wi-row .wk{opacity:.4;}
+.wi-row .wv{color:#22c55e;font-family:'Fira Code',monospace;}
+
+/* ====== 设置视图 ====== */
+.setting-group{margin-bottom:16px;}
+.setting-group h3{font-size:12px;color:#22c55e;margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px;}
+.s-row{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:10px;margin-bottom:6px;}
+.s-row label{font-size:13px;}
+.s-row .s-ctrl{display:flex;align-items:center;gap:8px;}
+.s-btn{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#e2e8f0;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:.2s;}
+.s-btn:hover{border-color:#22c55e;color:#22c55e;}
+.s-val{font-size:16px;font-weight:bold;color:#22c55e;min-width:40px;text-align:center;font-family:'Fira Code',monospace;}
+
+/* ====== 预设模板 ====== */
+.preset-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;}
+.preset-card{padding:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:10px;cursor:pointer;transition:.2s;}
+.preset-card:hover{border-color:#22c55e;transform:translateY(-2px);}
+.preset-card .pc-name{font-size:13px;font-weight:600;margin-bottom:4px;}
+.preset-card .pc-desc{font-size:10px;opacity:.4;}
+.preset-card .pc-time{font-size:11px;color:#22c55e;margin-top:4px;}
+
+/* ====== 历史视图 ====== */
+.hist-item{padding:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:10px;margin-bottom:6px;}
+.hist-item .hi-date{font-size:10px;opacity:.4;}
+.hist-item .hi-name{font-size:13px;font-weight:600;margin:3px 0;}
+.hist-item .hi-stats{display:flex;gap:12px;font-size:11px;}
+.hist-item .hi-stats span{color:#22c55e;}
+.empty{text-align:center;padding:40px;opacity:.3;font-size:14px;}
+
+/* ====== 动画 ====== */
+@keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.05);}}
+.pulsing{animation:pulse .6s ease-in-out infinite;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>🏋️ FitTimer</h1>
+    <div class="header-btns">
+      <button class="hb" onclick="toggleSound()">🔊 <span id="soundState">开</span></button>
+    </div>
+  </div>
+  <div class="tabs">
+    <div class="tab active" onclick="showView('timer')">⏱ 计时器</div>
+    <div class="tab" onclick="showView('setup')">⚙ 设置</div>
+    <div class="tab" onclick="showView('presets')">📋 模板</div>
+    <div class="tab" onclick="showView('history')">📊 历史</div>
+  </div>
+
+  <div class="view active" id="vTimer">
+    <div class="timer-ring">
+      <svg viewBox="0 0 260 260">
+        <circle class="bg" cx="130" cy="130" r="115"/>
+        <circle class="progress" id="ringProgress" cx="130" cy="130" r="115" stroke-dasharray="723" stroke-dashoffset="0"/>
+      </svg>
+      <div class="timer-center">
+        <div class="timer-phase" id="phaseLabel">准备开始</div>
+        <div class="timer-time" id="timerDisplay">00:00</div>
+        <div class="timer-sub" id="timerSub">点击开始训练</div>
+      </div>
+    </div>
+    <div class="round-bar" id="roundBar"></div>
+    <div class="ctrl-row">
+      <div class="ctrl reset" onclick="resetTimer()">↺</div>
+      <div class="ctrl play" id="mainBtn" onclick="toggleTimer()">▶</div>
+      <div class="ctrl skip" onclick="skipPhase()">⏭</div>
+    </div>
+    <div class="workout-info">
+      <div class="wi-row"><span class="wk">训练模式</span><span class="wv" id="wiMode">Tabata</span></div>
+      <div class="wi-row"><span class="wk">运动/休息</span><span class="wv" id="wiRatio">--</span></div>
+      <div class="wi-row"><span class="wk">总轮次</span><span class="wv" id="wiRounds">--</span></div>
+      <div class="wi-row"><span class="wk">预计总时长</span><span class="wv" id="wiTotal">--</span></div>
+      <div class="wi-row"><span class="wk">已消耗热量</span><span class="wv" id="wiCal">0 kcal</span></div>
+    </div>
+  </div>
+
+  <div class="view" id="vSetup">
+    <div class="setting-group">
+      <h3>⏱ 时间设置</h3>
+      <div class="s-row"><label>🔥 运动时长</label><div class="s-ctrl"><div class="s-btn" onclick="adj('work',-5)">−</div><span class="s-val" id="svWork">20</span><div class="s-btn" onclick="adj('work',5)">+</div><span style="font-size:11px;opacity:.4;">秒</span></div></div>
+      <div class="s-row"><label>😮‍💨 休息时长</label><div class="s-ctrl"><div class="s-btn" onclick="adj('rest',-5)">−</div><span class="s-val" id="svRest">10</span><div class="s-btn" onclick="adj('rest',5)">+</div><span style="font-size:11px;opacity:.4;">秒</span></div></div>
+      <div class="s-row"><label>🔄 轮次数量</label><div class="s-ctrl"><div class="s-btn" onclick="adj('rounds',-1)">−</div><span class="s-val" id="svRounds">8</span><div class="s-btn" onclick="adj('rounds',1)">+</div><span style="font-size:11px;opacity:.4;">轮</span></div></div>
+      <div class="s-row"><label>⏳ 准备时间</label><div class="s-ctrl"><div class="s-btn" onclick="adj('prepare',-5)">−</div><span class="s-val" id="svPrepare">10</span><div class="s-btn" onclick="adj('prepare',5)">+</div><span style="font-size:11px;opacity:.4;">秒</span></div></div>
+      <div class="s-row"><label>🧘 组间休息</label><div class="s-ctrl"><div class="s-btn" onclick="adj('setRest',-10)">−</div><span class="s-val" id="svSetRest">60</span><div class="s-btn" onclick="adj('setRest',10)">+</div><span style="font-size:11px;opacity:.4;">秒</span></div></div>
+      <div class="s-row"><label>📦 组数</label><div class="s-ctrl"><div class="s-btn" onclick="adj('sets',-1)">−</div><span class="s-val" id="svSets">1</span><div class="s-btn" onclick="adj('sets',1)">+</div><span style="font-size:11px;opacity:.4;">组</span></div></div>
+    </div>
+    <div class="setting-group">
+      <h3>🔥 热量估算</h3>
+      <div class="s-row"><label>体重 (kg)</label><div class="s-ctrl"><div class="s-btn" onclick="adj('weight',-5)">−</div><span class="s-val" id="svWeight">70</span><div class="s-btn" onclick="adj('weight',5)">+</div></div></div>
+    </div>
+  </div>
+
+  <div class="view" id="vPresets">
+    <div class="preset-grid">
+      <div class="preset-card" onclick="loadPreset('tabata')"><div class="pc-name">🔥 Tabata</div><div class="pc-desc">经典20/10间歇 × 8轮</div><div class="pc-time">4分钟</div></div>
+      <div class="preset-card" onclick="loadPreset('hiit30')"><div class="pc-name">⚡ HIIT 30</div><div class="pc-desc">30/30间歇 × 10轮</div><div class="pc-time">10分钟</div></div>
+      <div class="preset-card" onclick="loadPreset('emom')"><div class="pc-name">💪 EMOM</div><div class="pc-desc">40/20间歇 × 10轮</div><div class="pc-time">10分钟</div></div>
+      <div class="preset-card" onclick="loadPreset('beginner')"><div class="pc-name">🌱 新手入门</div><div class="pc-desc">20/40间歇 × 6轮</div><div class="pc-time">6分钟</div></div>
+      <div class="preset-card" onclick="loadPreset('fat_burn')"><div class="pc-name">🔥 燃脂冲刺</div><div class="pc-desc">45/15间歇 × 12轮</div><div class="pc-time">12分钟</div></div>
+      <div class="preset-card" onclick="loadPreset('endurance')"><div class="pc-name">🏃 耐力挑战</div><div class="pc-desc">60/30间歇 × 8轮</div><div class="pc-time">12分钟</div></div>
+      <div class="preset-card" onclick="loadPreset('core')"><div class="pc-name">🧘 核心训练</div><div class="pc-desc">30/15间歇 × 10轮</div><div class="pc-time">7.5分钟</div></div>
+      <div class="preset-card" onclick="loadPreset('power')"><div class="pc-name">💥 力量爆发</div><div class="pc-desc">15/45间歇 × 8轮</div><div class="pc-time">8分钟</div></div>
+    </div>
+  </div>
+
+  <div class="view" id="vHistory">
+    <div id="histList"></div>
+  </div>
+</div>
+
+<script>
+// ====== 配置 ======
+let config = {work:20, rest:10, rounds:8, prepare:10, setRest:60, sets:1, weight:70};
+let soundOn = true;
+
+// ====== 状态 ======
+let phase = 'idle'; // idle, prepare, work, rest, setRest, done
+let currentRound = 0;
+let currentSet = 0;
+let timeLeft = 0;
+let totalTime = 0;
+let phaseTime = 0;
+let running = false;
+let interval = null;
+let caloriesBurned = 0;
+let sessionStart = 0;
+
+// ====== 音频 ======
+let audioCtx = null;
+function initAudio(){ if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
+function beep(freq=800, dur=0.15, vol=0.4){
+    if(!soundOn||!audioCtx) return;
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.connect(g); g.connect(audioCtx.destination);
+    o.frequency.value=freq; g.gain.setValueAtTime(vol,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+    o.start(); o.stop(audioCtx.currentTime+dur);
+}
+function beepWork(){ beep(880,0.15); setTimeout(()=>beep(880,0.15),200); }
+function beepRest(){ beep(440,0.3); }
+function beepDone(){ beep(660,0.15); setTimeout(()=>beep(880,0.15),200); setTimeout(()=>beep(1100,0.3),400); }
+function beepCountdown(){ beep(600,0.08); }
+function toggleSound(){ soundOn=!soundOn; document.getElementById('soundState').textContent=soundOn?'开':'关'; }
+
+// ====== 视图切换 ======
+function showView(name){
+    document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',['timer','setup','presets','history'][i]===name));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    document.getElementById('v'+name.charAt(0).toUpperCase()+name.slice(1)).classList.add('active');
+    if(name==='history') renderHistory();
+    if(name==='timer') updateInfoPanel();
+}
+
+// ====== 设置调整 ======
+function adj(key, delta){
+    const mins = {work:5,rest:5,rounds:1,prepare:0,setRest:0,sets:1,weight:30};
+    const maxs = {work:300,rest:300,rounds:50,prepare:60,setRest:300,sets:10,weight:200};
+    config[key] = Math.max(mins[key], Math.min(maxs[key], config[key]+delta));
+    document.getElementById('sv'+key.charAt(0).toUpperCase()+key.slice(1)).textContent = config[key];
+    updateInfoPanel();
+}
+
+// ====== 预设 ======
+const PRESETS = {
+    tabata:{work:20,rest:10,rounds:8,prepare:10,setRest:60,sets:1},
+    hiit30:{work:30,rest:30,rounds:10,prepare:10,setRest:60,sets:1},
+    emom:{work:40,rest:20,rounds:10,prepare:10,setRest:60,sets:1},
+    beginner:{work:20,rest:40,rounds:6,prepare:15,setRest:60,sets:1},
+    fat_burn:{work:45,rest:15,rounds:12,prepare:10,setRest:60,sets:1},
+    endurance:{work:60,rest:30,rounds:8,prepare:10,setRest:60,sets:1},
+    core:{work:30,rest:15,rounds:10,prepare:10,setRest:60,sets:1},
+    power:{work:15,rest:45,rounds:8,prepare:10,setRest:60,sets:1}
+};
+function loadPreset(name){
+    Object.assign(config, PRESETS[name]);
+    ['work','rest','rounds','prepare','setRest','sets'].forEach(k=>{
+        document.getElementById('sv'+k.charAt(0).toUpperCase()+k.slice(1)).textContent = config[k];
+    });
+    resetTimer();
+    showView('timer');
+}
+
+// ====== 计时核心 ======
+function toggleTimer(){
+    initAudio();
+    if(running){ pauseTimer(); return; }
+    if(phase==='idle'||phase==='done') startWorkout();
+    else resumeTimer();
+}
+
+function startWorkout(){
+    currentRound=0; currentSet=0; caloriesBurned=0; sessionStart=Date.now();
+    setPhase('prepare', config.prepare);
+    running=true;
+    updateMainBtn();
+    tick();
+}
+
+function pauseTimer(){
+    running=false; clearInterval(interval); interval=null;
+    updateMainBtn();
+}
+
+function resumeTimer(){
+    running=true; updateMainBtn(); tick();
+}
+
+function resetTimer(){
+    running=false; clearInterval(interval); interval=null;
+    phase='idle'; currentRound=0; currentSet=0; timeLeft=0; caloriesBurned=0;
+    updateDisplay(); updateMainBtn(); updateRoundBar(); updateInfoPanel();
+    document.getElementById('phaseLabel').textContent='准备开始';
+    document.getElementById('timerSub').textContent='点击开始训练';
+    document.getElementById('timerDisplay').classList.remove('pulsing');
+}
+
+function skipPhase(){
+    if(!running) return;
+    timeLeft=0;
+}
+
+function setPhase(p, duration){
+    phase=p; timeLeft=duration; phaseTime=duration;
+    updateDisplay();
+}
+
+function tick(){
+    clearInterval(interval);
+    interval = setInterval(()=>{
+        if(!running) return;
+        timeLeft -= 0.1;
+        // 倒计时3秒提示
+        if(timeLeft<=3.05 && timeLeft>2.95) beepCountdown();
+        if(timeLeft<=2.05 && timeLeft>1.95) beepCountdown();
+        if(timeLeft<=1.05 && timeLeft>0.95) beepCountdown();
+        // 热量计算(MET值: work≈8, rest≈2)
+        const met = (phase==='work') ? 8 : 2;
+        caloriesBurned += (met * 3.5 * config.weight / 200) * (0.1/60);
+
+        if(timeLeft<=0){
+            advancePhase();
+        }
+        updateDisplay();
+    }, 100);
+}
+
+function advancePhase(){
+    if(phase==='prepare'){
+        currentRound=1; beepWork();
+        setPhase('work', config.work);
+    } else if(phase==='work'){
+        if(currentRound>=config.rounds){
+            currentSet++;
+            if(currentSet>=config.sets){ finishWorkout(); return; }
+            beepRest();
+            setPhase('setRest', config.setRest);
+        } else {
+            beepRest();
+            setPhase('rest', config.rest);
+        }
+    } else if(phase==='rest'){
+        currentRound++; beepWork();
+        setPhase('work', config.work);
+    } else if(phase==='setRest'){
+        currentRound=1; beepWork();
+        setPhase('work', config.work);
+    }
+    updateRoundBar();
+}
+
+function finishWorkout(){
+    phase='done'; running=false; clearInterval(interval);
+    beepDone();
+    document.getElementById('phaseLabel').textContent='🎉 训练完成!';
+    document.getElementById('timerDisplay').textContent='DONE';
+    document.getElementById('timerSub').textContent=`消耗 ${Math.round(caloriesBurned)} kcal`;
+    updateMainBtn();
+    // 保存历史
+    const hist = JSON.parse(localStorage.getItem('fittimer_hist')||'[]');
+    const elapsed = Math.round((Date.now()-sessionStart)/1000);
+    hist.push({date:new Date().toISOString(), config:{...config}, duration:elapsed, calories:Math.round(caloriesBurned), rounds:config.rounds*config.sets});
+    if(hist.length>50) hist.shift();
+    localStorage.setItem('fittimer_hist', JSON.stringify(hist));
+}
+
+// ====== UI 更新 ======
+function updateDisplay(){
+    const t = Math.max(0, Math.ceil(timeLeft));
+    const m = String(Math.floor(t/60)).padStart(2,'0');
+    const s = String(t%60).padStart(2,'0');
+    document.getElementById('timerDisplay').textContent = m+':'+s;
+
+    const labels = {prepare:'⏳ 准备', work:'🔥 运动!', rest:'😮‍💨 休息', setRest:'🧘 组间休息'};
+    if(labels[phase]) document.getElementById('phaseLabel').textContent = labels[phase];
+
+    const colors = {prepare:'#60a5fa', work:'#22c55e', rest:'#fbbf24', setRest:'#a78bfa'};
+    const color = colors[phase]||'#22c55e';
+    const ring = document.getElementById('ringProgress');
+    ring.setAttribute('stroke', color);
+    const pct = phaseTime>0 ? (1 - timeLeft/phaseTime) : 0;
+    ring.setAttribute('stroke-dashoffset', 723*(1-Math.max(0,Math.min(1,pct))));
+
+    document.getElementById('timerDisplay').classList.toggle('pulsing', phase==='work'&&running);
+    const sub = phase==='work'||phase==='rest' ? `第 ${currentRound}/${config.rounds} 轮 · 第 ${currentSet+1}/${config.sets} 组` : '';
+    if(phase!=='done') document.getElementById('timerSub').textContent = sub;
+    document.getElementById('wiCal').textContent = Math.round(caloriesBurned)+' kcal';
+}
+
+function updateMainBtn(){
+    const btn = document.getElementById('mainBtn');
+    if(running){
+        btn.textContent='⏸'; btn.className='ctrl pause';
+    } else {
+        btn.textContent='▶'; btn.className='ctrl play';
+    }
+}
+
+function updateRoundBar(){
+    const total = config.rounds;
+    let html='';
+    for(let i=1;i<=total;i++){
+        let cls='round-dot';
+        if(i<currentRound) cls+=' done';
+        else if(i===currentRound) cls+=' current';
+        html+=`<div class="${cls}"></div>`;
+    }
+    document.getElementById('roundBar').innerHTML=html;
+}
+
+function updateInfoPanel(){
+    const totalSec = config.sets*(config.rounds*(config.work+config.rest)-config.rest) + (config.sets-1)*config.setRest + config.prepare;
+    const m=Math.floor(totalSec/60), s=totalSec%60;
+    document.getElementById('wiMode').textContent = config.work+'/'+config.rest;
+    document.getElementById('wiRatio').textContent = config.work+'s / '+config.rest+'s';
+    document.getElementById('wiRounds').textContent = config.rounds+'轮 × '+config.sets+'组';
+    document.getElementById('wiTotal').textContent = m+'分'+s+'秒';
+}
+
+// ====== 历史 ======
+function renderHistory(){
+    const hist = JSON.parse(localStorage.getItem('fittimer_hist')||'[]').reverse();
+    if(!hist.length){ document.getElementById('histList').innerHTML='<div class="empty">暂无训练记录</div>'; return; }
+    document.getElementById('histList').innerHTML = hist.map(h=>{
+        const d=new Date(h.date);
+        return `<div class="hist-item">
+            <div class="hi-date">${d.toLocaleDateString()} ${d.toLocaleTimeString()}</div>
+            <div class="hi-name">${h.config.work}/${h.config.rest} 间歇训练</div>
+            <div class="hi-stats">⏱ <span>${Math.floor(h.duration/60)}分${h.duration%60}秒</span> · 🔥 <span>${h.calories} kcal</span> · 🔄 <span>${h.rounds}轮</span></div>
+        </div>`;
+    }).join('');
+}
+
+// ====== 初始化 ======
+updateInfoPanel(); updateRoundBar();
+</script>
+</body>
+</html>
